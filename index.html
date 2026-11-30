@@ -38,8 +38,15 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .link{background:none;border:0;color:var(--muted);min-height:44px;width:100%;margin-top:6px}
 /* scanner */
 .cam{position:relative;border-radius:18px;overflow:hidden;background:#111;aspect-ratio:4/3;display:grid;place-items:center}
-#reader{position:absolute;inset:0}
-#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#reader{position:absolute;inset:0;display:grid;align-items:center}
+#reader video{width:100%;display:block}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide{position:absolute;left:8%;right:8%;top:30%;bottom:30%;border-radius:14px;box-shadow:0 0 0 999px rgb(0 0 0/.35);border:3px solid rgb(255 255 255/.9);transition:border-color .15s}
+.guide::after{content:"";position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--brand);opacity:.85}
+.guide.hit{border-color:var(--l3)}
+.cam-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.torch{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgb(0 0 0/.5);color:#fff;font-size:20px;z-index:3}
+.torch.on{background:#fff;color:#111}
 .cam-msg{position:relative;z-index:2;color:#eee;background:none;border:0;padding:24px;text-align:center;font-size:17px;width:100%;height:100%}
 .toggle{display:flex;align-items:center;gap:10px;margin:12px 4px;font-size:15px}
 .toggle input{width:22px;min-height:22px;accent-color:var(--brand)}
@@ -97,7 +104,14 @@ dialog label{display:grid;gap:4px;margin-bottom:12px;font-size:14px;font-weight:
 
 <main>
   <section id="v-scan">
-    <div class="cam"><div id="reader"></div><button class="cam-msg" id="camMsg">Tap to start the camera</button></div>
+    <div class="cam">
+      <div id="reader"></div>
+      <video id="vid" class="hidden" playsinline muted autoplay></video>
+      <div class="guide hidden" id="guide"></div>
+      <p class="cam-hint hidden" id="camHint">Fit the barcode's stripes inside the box</p>
+      <button class="torch hidden" id="torch" aria-label="Flashlight">&#9728;</button>
+      <button class="cam-msg" id="camMsg">Tap to start the camera</button>
+    </div>
     <label class="toggle"><input type="checkbox" id="restock"> Restock mode: known items go straight to Full</label>
     <div id="scanCard" class="card hidden"></div>
     <div class="row"><input id="manualCode" inputmode="numeric" placeholder="Or type a barcode" autocomplete="off"><button class="btn" id="manualGo">Look up</button></div>
@@ -210,32 +224,79 @@ function groupByAisle(items) {
 }
 
 // ---------- scanner ----------
-let scanner = null, scanning = false, busy = false, lastCode = '', lastAt = 0, draft = null;
+// Uses the phone's built-in BarcodeDetector when it has one (Android Chrome); otherwise html5-qrcode reading the full frame.
+const WANT = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
+let scanner = null, scanning = false, mode = null, stream = null, detector = null, loopT = null, torchOn = false;
+let busy = false, lastCode = '', lastAt = 0, draft = null;
+async function getDetector() {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const sup = await BarcodeDetector.getSupportedFormats();
+    const f = WANT.filter(x => sup.includes(x));
+    return f.length ? new BarcodeDetector({ formats: f }) : null;
+  } catch (e) { return null; }
+}
+function camUI(on) {
+  $('#camMsg').classList.toggle('hidden', on);
+  for (const id of ['#vid', '#guide', '#camHint']) $(id).classList.toggle('hidden', !(on && mode === 'native'));
+  if (!on) $('#torch').classList.add('hidden');
+}
 async function startCam() {
   if (scanning) return;
   const msg = $('#camMsg');
-  if (!window.Html5Qrcode) { msg.textContent = 'The scanner did not load. Check the connection, or type the barcode below.'; return; }
   msg.textContent = 'Starting camera…';
+  detector = detector || await getDetector();
   try {
-    const F = Html5QrcodeSupportedFormats;
-    scanner = scanner || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
-    await scanner.start({ facingMode: 'environment' },
-      { fps: 10, qrbox: (w, h) => ({ width: Math.max(60, Math.floor(w * 0.85)), height: Math.max(60, Math.floor(Math.min(h * 0.55, w * 0.45))) }) },
-      onCode, () => {});
-    scanning = true; msg.classList.add('hidden');
+    if (detector) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const v = $('#vid'); v.srcObject = stream; await v.play();
+      mode = 'native'; scanning = true; camUI(true);
+      const track = stream.getVideoTracks()[0];
+      try {
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        $('#torch').classList.toggle('hidden', !caps.torch);
+      } catch (e) {}
+      tick();
+    } else {
+      if (!window.Html5Qrcode) { msg.textContent = 'The scanner did not load. Check the connection, or type the barcode below.'; return; }
+      const F = Html5QrcodeSupportedFormats;
+      scanner = scanner || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], verbose: false });
+      await scanner.start({ facingMode: 'environment' }, { fps: 10 }, onCode, () => {});
+      mode = 'lib'; scanning = true; camUI(true);
+    }
   } catch (e) {
     msg.textContent = 'Camera not available. Allow camera access for this site, then tap here, or type the barcode below.';
   }
 }
+async function tick() {
+  if (!scanning || mode !== 'native') return;
+  const v = $('#vid');
+  if (!busy && v.readyState >= 2) {
+    try {
+      const found = await detector.detect(v);
+      if (found.length && scanning) onCode(found[0].rawValue);
+    } catch (e) {}
+  }
+  loopT = setTimeout(tick, 120);
+}
+async function setTorch(on) {
+  try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); torchOn = on; $('#torch').classList.toggle('on', on); } catch (e) {}
+}
+$('#torch').addEventListener('click', () => setTorch(!torchOn));
 async function stopCam() {
   if (!scanning) return;
-  try { await scanner.stop(); } catch (e) {}
-  scanning = false; const m = $('#camMsg'); m.classList.remove('hidden'); m.textContent = 'Tap to start the camera';
+  scanning = false; clearTimeout(loopT);
+  if (mode === 'native') { if (torchOn) await setTorch(false); stream.getTracks().forEach(t => t.stop()); $('#vid').srcObject = null; stream = null; }
+  else { try { await scanner.stop(); } catch (e) {} }
+  camUI(false); $('#camMsg').textContent = 'Tap to start the camera';
 }
 function onCode(code) {
   const now = Date.now();
   if (busy || (code === lastCode && now - lastAt < 4000)) return;
-  lastCode = code; lastAt = now; handleCode(code);
+  lastCode = code; lastAt = now;
+  const g = $('#guide'); g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 700);
+  handleCode(code);
 }
 async function handleCode(code) {
   busy = true;

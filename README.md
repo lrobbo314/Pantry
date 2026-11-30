@@ -30,6 +30,8 @@ Levels go 0 Out, 1 Low, 2 Half, 3 Full. An item is on the list when `level <= at
 ## Status
 - v1 (2026-11-30): scan, lookup, levels, pantry, list, backup. Tested in a headless browser except for the camera and the live lookup, which need a real phone.
 
+- v1.1 (2026-11-30): scanner rewritten. It uses the phone's built-in BarcodeDetector where available (Android Chrome) and falls back to html5-qrcode reading the full frame (iPhone). The guide box now matches the view, and there's a flashlight button where the phone supports it. QR codes are ignored on purpose, since only product barcodes look anything up.
+
 ## Ideas for later
 - "Usual quantity" per item, shown on the list
 - Custom aisle order matching her store
