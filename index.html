@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8402a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pantry">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-512.png">
+<title>Pantry</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141312);--panel:light-dark(#f3f1ee,#1f1d1b);--line:light-dark(#e2ded8,#33302c);
+--ink:light-dark(#1c1a18,#f2efea);--muted:light-dark(#6d6760,#a39d95);--brand:#c8402a;
+--l0:#c8372d;--l1:#e07b24;--l2:#d4a017;--l3:#3f8a4b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 18px 12px}
+.top h1{margin:0;font-size:24px;letter-spacing:-.01em}
+main{padding:14px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+h3{font-size:13px;color:var(--muted);font-weight:600;margin:22px 4px 6px}
+.row{display:flex;gap:8px;margin:12px 0}
+.row input{flex:1}
+input,select{min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:1px}
+.btn{min-height:46px;border:0;border-radius:12px;padding:0 16px;background:var(--panel);font-weight:600;white-space:nowrap}
+.primary{background:var(--brand);color:#fff}
+.danger{background:none;color:var(--l0);padding-inline:4px}
+.link{background:none;border:0;color:var(--muted);min-height:44px;width:100%;margin-top:6px}
+/* scanner */
+.cam{position:relative;border-radius:18px;overflow:hidden;background:#111;aspect-ratio:4/3;display:grid;place-items:center}
+#reader{position:absolute;inset:0}
+#reader video{width:100%!important;height:100%!important;object-fit:cover}
+.cam-msg{position:relative;z-index:2;color:#eee;background:none;border:0;padding:24px;text-align:center;font-size:17px;width:100%;height:100%}
+.toggle{display:flex;align-items:center;gap:10px;margin:12px 4px;font-size:15px}
+.toggle input{width:22px;min-height:22px;accent-color:var(--brand)}
+.card{background:var(--panel);border-radius:18px;padding:16px;margin-top:12px}
+.prod{display:flex;gap:12px;align-items:flex-start}
+.prod img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none}
+.prod>div{flex:1;display:grid;gap:8px}
+.prod h2{margin:0;font-size:20px;line-height:1.2}
+.prod p{margin:0}
+.q{margin:16px 0 8px;font-weight:600}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lv{min-height:64px;border-radius:14px;border:2px solid currentColor;background:var(--bg);font-weight:700;font-size:16px}
+.lv.on{color:#fff!important}
+.lv0{color:var(--l0)}.lv1{color:var(--l1)}.lv2{color:var(--l2)}.lv3{color:var(--l3)}
+.lv0.on{background:var(--l0)}.lv1.on{background:var(--l1)}.lv2.on{background:var(--l2)}.lv3.on{background:var(--l3)}
+/* lists */
+.items{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.items li{border-bottom:1px solid var(--line);padding:10px 4px;display:grid;gap:8px}
+.items li.need .name b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-left:8px;vertical-align:middle}
+.name{background:none;border:0;padding:0;text-align:left;display:grid;gap:1px;min-height:40px;align-content:center}
+.name span{font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.seg button{min-height:40px;border-radius:10px;border:1.5px solid currentColor;background:none;font-size:14px;font-weight:600;opacity:.85}
+.seg button.on{opacity:1;color:#fff}
+.items li.shop{grid-template-columns:auto 1fr;align-items:center;gap:14px}
+.check{width:30px;height:30px;border-radius:50%;border:2px solid var(--muted);background:none;margin:7px}
+.check.done{background:var(--l3);border-color:var(--l3)}
+.shop.done .name{opacity:.4;text-decoration:line-through}
+.empty{text-align:center;padding:48px 16px}
+.empty p{margin:4px 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+/* tabs */
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{background:none;border:0;min-height:60px;font-size:13px;font-weight:600;color:var(--muted);display:grid;place-items:center;gap:2px;position:relative}
+.tabs button.on{color:var(--brand)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;top:6px;left:calc(50% + 6px);background:var(--brand);color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;min-width:18px}
+.badge:empty{display:none}
+/* dialog + toast */
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,460px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog h2{margin:0 0 12px;font-size:20px}
+dialog label{display:grid;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.dlg-actions{display:flex;gap:8px;align-items:center}
+.dlg-actions span{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;transition:.2s;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;z-index:9;width:max-content;max-width:92vw;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toastMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast button{background:none;border:0;color:var(--brand);font-weight:700;min-height:32px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="title">Scan</h1></header>
+
+<main>
+  <section id="v-scan">
+    <div class="cam"><div id="reader"></div><button class="cam-msg" id="camMsg">Tap to start the camera</button></div>
+    <label class="toggle"><input type="checkbox" id="restock"> Restock mode: known items go straight to Full</label>
+    <div id="scanCard" class="card hidden"></div>
+    <div class="row"><input id="manualCode" inputmode="numeric" placeholder="Or type a barcode" autocomplete="off"><button class="btn" id="manualGo">Look up</button></div>
+  </section>
+
+  <section id="v-pantry" class="hidden">
+    <div class="row"><input id="search" type="search" placeholder="Search pantry" autocomplete="off"><button class="btn primary" id="addBtn">+ Add</button></div>
+    <div id="pantryList"></div>
+    <div class="tools">
+      <button class="btn" id="backupBtn">Back up</button>
+      <button class="btn" id="restoreBtn">Restore</button>
+      <input type="file" id="restoreFile" accept="application/json,.json" class="hidden">
+    </div>
+  </section>
+
+  <section id="v-list" class="hidden">
+    <div id="shopList"></div>
+    <div class="tools"><button class="btn primary" id="shareList">Share or copy list</button></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="scan"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scan</button>
+  <button data-v="pantry"><svg viewBox="0 0 24 24"><path d="M8 3h8v3H8zM6 6h12v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z M6 11h12"/></svg>Pantry</button>
+  <button data-v="list"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>List<span class="badge" id="badge"></span></button>
+</nav>
+
+<dialog id="dlg"><form id="dlgForm">
+  <h2 id="dlgTitle">Edit item</h2>
+  <label>Name<input id="fName" required autocomplete="off"></label>
+  <label>Size<input id="fSize" placeholder="e.g. 16 oz" autocomplete="off"></label>
+  <label>Aisle<select id="fAisle"></select></label>
+  <label>How full<select id="fLevel"><option value="3">Full</option><option value="2">Half</option><option value="1">Low</option><option value="0">Out</option></select></label>
+  <label>Put on the list when it's<select id="fAt"><option value="0">Out</option><option value="1">Low or less</option><option value="2">Half or less</option></select></label>
+  <p class="muted" id="fCode"></p>
+  <div class="dlg-actions"><button type="button" class="btn danger" id="fDelete">Delete</button><span></span><button type="button" class="btn" id="fCancel">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+</form></dialog>
+
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo" class="hidden">Undo</button></div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+{
+const LEVELS = ['Out', 'Low', 'Half', 'Full'];
+const AISLES = ['Produce','Bakery','Dairy & eggs','Meat & seafood','Frozen','Canned & jarred','Pasta, rice & grains','Baking','Spices & condiments','Snacks','Breakfast','Drinks','Household','Other'];
+// Checked against Open Food Facts category tags, most specific tag first.
+const AISLE_RULES = [
+  [/frozen/, 'Frozen'], [/breakfast|cereal-bars|oatmeal/, 'Breakfast'],
+  [/beverage|drink|coffee|tea|juice|water|soda/, 'Drinks'],
+  [/dair|milk|cheese|yogurt|butter|egg/, 'Dairy & eggs'], [/meat|poultry|fish|seafood/, 'Meat & seafood'],
+  [/canned|soup|preserv/, 'Canned & jarred'], [/bread|tortilla|bakery|bagel/, 'Bakery'],
+  [/snack|chip|cracker|cookie|biscuit|candy|chocolate|confection/, 'Snacks'],
+  [/pasta|rice|noodle|grain|legume|bean|lentil|cereal/, 'Pasta, rice & grains'],
+  [/flour|sugar|baking|yeast/, 'Baking'],
+  [/spice|condiment|sauce|seasoning|oil|vinegar|dressing|salt|honey|syrup/, 'Spices & condiments'],
+  [/fruit|vegetable/, 'Produce'],
+];
+const KEY = 'pantry.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const needs = it => it.level <= it.at;
+const meta = it => [it.brand, it.size].filter(Boolean).join(' · ');
+
+let db = load();
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.items) return d; } catch (e) {} return { items: {} }; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save on this phone'); } }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+// ---------- toast ----------
+let toastTimer, undoFn = null;
+function toast(msg, undo) {
+  $('#toastMsg').textContent = msg; undoFn = undo || null;
+  $('#toastUndo').classList.toggle('hidden', !undo);
+  $('#toast').classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('#toast').classList.remove('show'); undoFn = null; }, undo ? 4500 : 2200);
+}
+$('#toastUndo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('#toast').classList.remove('show'); });
+
+// ---------- data helpers ----------
+function setLevel(id, lv, withUndo) {
+  const it = db.items[id]; if (!it) return;
+  const prev = it.level; it.level = lv; it.updated = Date.now(); save(); renderAll();
+  if (withUndo) toast(`${it.name}: ${LEVELS[lv]}`, () => { it.level = prev; save(); renderAll(); });
+}
+function guessAisle(tags) {
+  const list = tags.filter(t => !/plant-based-foods|foods-and-beverages/.test(t)).reverse();
+  for (const t of list) for (const [re, a] of AISLE_RULES) if (re.test(t)) return a;
+  return 'Other';
+}
+async function lookup(code) {
+  const tries = [code];
+  if (code.length === 12) tries.push('0' + code);
+  if (code.length === 13 && code[0] === '0') tries.push(code.slice(1));
+  for (const c of tries) {
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=product_name,product_name_en,brands,quantity,categories_tags,image_front_small_url`);
+      if (!r.ok) continue;
+      const j = await r.json(), p = j.product;
+      const name = p && (p.product_name_en || p.product_name);
+      if (j.status === 1 && name) return { name: name.trim(), brand: (p.brands || '').split(',')[0].trim(), size: p.quantity || '', aisle: guessAisle(p.categories_tags || []), img: p.image_front_small_url || '' };
+    } catch (e) {}
+  }
+  return null;
+}
+function groupByAisle(items) {
+  const g = {};
+  for (const it of items) (g[it.aisle] || (g[it.aisle] = [])).push(it);
+  return AISLES.filter(a => g[a]).map(a => [a, g[a].sort((x, y) => x.name.localeCompare(y.name))]);
+}
+
+// ---------- scanner ----------
+let scanner = null, scanning = false, busy = false, lastCode = '', lastAt = 0, draft = null;
+async function startCam() {
+  if (scanning) return;
+  const msg = $('#camMsg');
+  if (!window.Html5Qrcode) { msg.textContent = 'The scanner did not load. Check the connection, or type the barcode below.'; return; }
+  msg.textContent = 'Starting camera…';
+  try {
+    const F = Html5QrcodeSupportedFormats;
+    scanner = scanner || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+    await scanner.start({ facingMode: 'environment' },
+      { fps: 10, qrbox: (w, h) => ({ width: Math.max(60, Math.floor(w * 0.85)), height: Math.max(60, Math.floor(Math.min(h * 0.55, w * 0.45))) }) },
+      onCode, () => {});
+    scanning = true; msg.classList.add('hidden');
+  } catch (e) {
+    msg.textContent = 'Camera not available. Allow camera access for this site, then tap here, or type the barcode below.';
+  }
+}
+async function stopCam() {
+  if (!scanning) return;
+  try { await scanner.stop(); } catch (e) {}
+  scanning = false; const m = $('#camMsg'); m.classList.remove('hidden'); m.textContent = 'Tap to start the camera';
+}
+function onCode(code) {
+  const now = Date.now();
+  if (busy || (code === lastCode && now - lastAt < 4000)) return;
+  lastCode = code; lastAt = now; handleCode(code);
+}
+async function handleCode(code) {
+  busy = true;
+  try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+  const it = Object.values(db.items).find(i => i.code === code);
+  if (it && $('#restock').checked) { setLevel(it.id, 3, true); busy = false; return; }
+  if (it) { showCard(it); return; }
+  $('#scanCard').classList.remove('hidden');
+  $('#scanCard').innerHTML = `<p class="muted">Looking up ${esc(code)}…</p>`;
+  const p = await lookup(code);
+  showCard({ id: uid(), code, name: p ? p.name : '', brand: p ? p.brand : '', size: p ? p.size : '', aisle: p ? p.aisle : 'Other', img: p ? p.img : '', level: 3, at: 1, isNew: true, found: !!p });
+}
+function showCard(it) {
+  draft = it;
+  const c = $('#scanCard'), isNew = !!it.isNew;
+  c.classList.remove('hidden');
+  c.innerHTML = `
+    <div class="prod">${it.img ? `<img src="${esc(it.img)}" alt="">` : ''}<div>
+      ${isNew ? `<p class="muted">${it.found ? 'New item. Check the name.' : 'Not in the database. What is it?'}</p>
+        <input id="dName" value="${esc(it.name)}" placeholder="Item name" autocomplete="off">
+        <select id="dAisle">${AISLES.map(a => `<option${a === it.aisle ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`
+      : `<h2>${esc(it.name)}</h2><p class="muted">${esc(meta(it))}</p>`}
+    </div></div>
+    <p class="q">How full is it?</p>
+    <div class="levels">${LEVELS.map((l, i) => `<button class="lv lv${i}${!isNew && it.level === i ? ' on' : ''}" data-lv="${i}">${l}</button>`).join('')}</div>
+    <button class="link" id="dCancel">Cancel</button>`;
+  if (isNew && !it.name) setTimeout(() => { const n = $('#dName'); n && n.focus(); }, 60);
+}
+function closeCard() { $('#scanCard').classList.add('hidden'); $('#scanCard').innerHTML = ''; draft = null; busy = false; }
+$('#scanCard').addEventListener('click', e => {
+  const b = e.target.closest('[data-lv]');
+  if (b && draft) {
+    if (draft.isNew) {
+      const name = $('#dName').value.trim();
+      if (!name) { $('#dName').focus(); toast('Give it a name first'); return; }
+      draft.name = name; draft.aisle = $('#dAisle').value;
+      delete draft.isNew; delete draft.found; db.items[draft.id] = draft;
+    }
+    setLevel(draft.id, +b.dataset.lv, true); closeCard(); return;
+  }
+  if (e.target.id === 'dCancel') closeCard();
+});
+$('#camMsg').addEventListener('click', startCam);
+$('#manualGo').addEventListener('click', () => { const v = $('#manualCode').value.replace(/\D/g, ''); if (v) { $('#manualCode').value = ''; busy = false; handleCode(v); } });
+$('#manualCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#manualGo').click(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if (view === 'scan') startCam(); });
+
+// ---------- pantry ----------
+function renderPantry() {
+  const el = $('#pantryList'), all = Object.values(db.items);
+  if (!all.length) { el.innerHTML = `<div class="empty"><p>Nothing here yet.</p><p class="muted">Scan a few things, or tap + Add for items without a barcode.</p></div>`; return; }
+  const q = $('#search').value.trim().toLowerCase();
+  const items = all.filter(i => !q || (i.name + ' ' + i.brand).toLowerCase().includes(q));
+  if (!items.length) { el.innerHTML = `<p class="empty muted">No matches.</p>`; return; }
+  el.innerHTML = groupByAisle(items).map(([a, list]) => `<h3>${esc(a)}</h3><ul class="items">${list.map(it => `
+    <li class="${needs(it) ? 'need' : ''}">
+      <button class="name" data-edit="${esc(it.id)}"><b>${esc(it.name)}</b>${meta(it) ? `<span class="muted">${esc(meta(it))}</span>` : ''}</button>
+      <div class="seg">${LEVELS.map((l, i) => `<button class="lv${i}${it.level === i ? ' on' : ''}" style="${it.level === i ? `background:var(--l${i})` : ''}" data-id="${esc(it.id)}" data-lv="${i}">${l}</button>`).join('')}</div>
+    </li>`).join('')}</ul>`).join('');
+}
+$('#pantryList').addEventListener('click', e => {
+  const s = e.target.closest('[data-id]'); if (s) { setLevel(s.dataset.id, +s.dataset.lv); return; }
+  const n = e.target.closest('[data-edit]'); if (n) openEdit(n.dataset.edit);
+});
+$('#search').addEventListener('input', renderPantry);
+
+// ---------- edit dialog ----------
+$('#fAisle').innerHTML = AISLES.map(a => `<option>${esc(a)}</option>`).join('');
+let editing = null, delArmed = false;
+function openEdit(id) {
+  const it = id ? db.items[id] : { id: uid(), code: null, name: '', brand: '', size: '', aisle: 'Other', img: '', level: 3, at: 1 };
+  editing = { it, isNew: !id }; delArmed = false;
+  $('#dlgTitle').textContent = id ? 'Edit item' : 'Add item';
+  $('#fName').value = it.name; $('#fSize').value = it.size || ''; $('#fAisle').value = it.aisle;
+  $('#fLevel').value = it.level; $('#fAt').value = it.at;
+  $('#fCode').textContent = it.code ? 'Barcode ' + it.code : 'No barcode';
+  $('#fDelete').classList.toggle('hidden', !id); $('#fDelete').textContent = 'Delete';
+  $('#dlg').showModal();
+  if (!id) $('#fName').focus();
+}
+$('#addBtn').addEventListener('click', () => openEdit(null));
+$('#fCancel').addEventListener('click', () => $('#dlg').close());
+$('#dlgForm').addEventListener('submit', e => {
+  e.preventDefault(); if (!editing) return;
+  const it = editing.it, name = $('#fName').value.trim(); if (!name) return;
+  Object.assign(it, { name, size: $('#fSize').value.trim(), aisle: $('#fAisle').value, level: +$('#fLevel').value, at: +$('#fAt').value, updated: Date.now() });
+  db.items[it.id] = it; save(); renderAll(); $('#dlg').close();
+});
+$('#fDelete').addEventListener('click', () => {
+  if (!delArmed) { delArmed = true; $('#fDelete').textContent = 'Tap again to delete'; return; }
+  const it = editing.it; delete db.items[it.id]; save(); renderAll(); $('#dlg').close();
+  toast(`Deleted ${it.name}`, () => { db.items[it.id] = it; save(); renderAll(); });
+});
+
+// ---------- shopping list ----------
+function renderList() {
+  const items = Object.values(db.items).filter(needs), el = $('#shopList');
+  $('#badge').textContent = items.length || '';
+  $('#shareList').classList.toggle('hidden', !items.length);
+  if (!items.length) { el.innerHTML = `<div class="empty"><p>Nothing to buy.</p><p class="muted">Items appear here once they drop to their list level (Low, by default).</p></div>`; return; }
+  el.innerHTML = groupByAisle(items).map(([a, list]) => `<h3>${esc(a)}</h3><ul class="items">${list.map(it => `
+    <li class="shop"><button class="check" data-bought="${esc(it.id)}" aria-label="Bought ${esc(it.name)}"></button>
+    <div class="name"><b>${esc(it.name)}</b><span class="muted">${LEVELS[it.level]}${it.size ? ' · ' + esc(it.size) : ''}</span></div></li>`).join('')}</ul>`).join('');
+}
+$('#shopList').addEventListener('click', e => {
+  const b = e.target.closest('[data-bought]'); if (!b) return;
+  b.classList.add('done'); b.closest('li').classList.add('done');
+  setTimeout(() => setLevel(b.dataset.bought, 3, true), 350);
+});
+$('#shareList').addEventListener('click', async () => {
+  const text = groupByAisle(Object.values(db.items).filter(needs)).map(([a, l]) => a + '\n' + l.map(i => '- ' + i.name).join('\n')).join('\n\n');
+  try { if (navigator.share) { await navigator.share({ title: 'Shopping list', text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('List copied'); } catch (e) { toast('Could not copy'); }
+});
+
+// ---------- backup ----------
+$('#backupBtn').addEventListener('click', async () => {
+  const name = `pantry-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const blob = new Blob([JSON.stringify(db)], { type: 'application/json' });
+  try { const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$('#restoreBtn').addEventListener('click', () => $('#restoreFile').click());
+$('#restoreFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!d || typeof d.items !== 'object') throw 0;
+    const prev = db; db = d; save(); renderAll(); toast(`Restored ${Object.keys(d.items).length} items`, () => { db = prev; save(); renderAll(); });
+  } catch (err) { toast('That file is not a pantry backup'); }
+});
+
+// ---------- views ----------
+let view = 'scan';
+const TITLES = { scan: 'Scan', pantry: 'Pantry', list: 'Shopping list' };
+function show(v) {
+  view = v;
+  for (const k of Object.keys(TITLES)) $('#v-' + k).classList.toggle('hidden', k !== v);
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#title').textContent = TITLES[v];
+  try { localStorage.setItem(KEY + '.view', v); } catch (e) {}
+  if (v === 'scan') startCam(); else { stopCam(); closeCard(); }
+  window.scrollTo(0, 0);
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); });
+function renderAll() { renderPantry(); renderList(); }
+
+renderAll();
+let start = 'scan'; try { start = localStorage.getItem(KEY + '.view') || 'scan'; } catch (e) {}
+show(TITLES[start] ? start : 'scan');
+}
+</script>
+</body>
+</html>
